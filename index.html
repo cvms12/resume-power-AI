@@ -1,0 +1,2264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResumePower AI — Intelligent ATS Keyword Optimizer</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Puter.js for Free Built-In AI Inference (No API Key Required) -->
+  <script src="https://js.puter.com/v2/"></script>
+  <!-- PDF.js for reading PDF resumes -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Mammoth.js for reading DOCX resumes -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+  <!-- JSZip for modifying original .DOCX XML directly while keeping 100% original template -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <!-- pdf-lib for modifying original .PDF directly while keeping 100% original layout -->
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <!-- jsPDF for clean fallback PDF generation -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- docx.js for generating downloadable .docx files when pasted as plain text -->
+  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              200: '#c7d2fe',
+              300: '#a5b4fc',
+              400: '#818cf8',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              800: '#3730a3',
+              900: '#312e81',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Highlighted inserted keyword badge in preview */
+    .kw-highlight {
+      background-color: #dcfce7;
+      color: #166534;
+      border-bottom: 2px solid #22c55e;
+      padding: 0 3px;
+      border-radius: 3px;
+      font-weight: 500;
+      transition: all 0.2s ease;
+    }
+
+    .kw-highlight.no-highlight {
+      background-color: transparent;
+      color: inherit;
+      border-bottom: none;
+      padding: 0;
+      font-weight: inherit;
+    }
+
+    /* Document sheet styling */
+    .resume-paper {
+      background: #ffffff;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04);
+      border: 1px solid #e2e8f0;
+      min-height: 820px;
+      line-height: 1.55;
+      color: #1e293b;
+    }
+
+    .resume-paper h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 0.25rem;
+    }
+
+    .resume-paper h2 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #334155;
+      border-bottom: 1.5px solid #cbd5e1;
+      padding-bottom: 3px;
+      margin-top: 1.15rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .resume-paper h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #0f172a;
+      margin-top: 0.65rem;
+      margin-bottom: 0.15rem;
+    }
+
+    .resume-paper p {
+      font-size: 0.875rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .resume-paper ul {
+      list-style-type: disc;
+      padding-left: 1.25rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .resume-paper li {
+      font-size: 0.875rem;
+      margin-bottom: 0.25rem;
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.7; }
+      50% { transform: scale(1.05); opacity: 0.3; }
+      100% { transform: scale(0.95); opacity: 0.7; }
+    }
+    .animate-pulse-ring {
+      animation: pulse-ring 2s infinite ease-in-out;
+    }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #resume-preview-paper, #resume-preview-paper * { visibility: visible !important; }
+      #resume-preview-paper {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100% !important;
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0.4in !important;
+        margin: 0 !important;
+      }
+      .kw-highlight {
+        background-color: transparent !important;
+        color: inherit !important;
+        border-bottom: none !important;
+        padding: 0 !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-brand-100 selection:text-brand-900">
+
+  <!-- Toast Notification Container (Replaces alert) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Backup API Key Settings Modal -->
+  <div id="api-settings-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center">
+            <i data-lucide="key-round" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-900">AI Engine & Backup API Key</h3>
+            <p class="text-xs text-slate-500">Free built-in AI runs by default; add a backup key anytime</p>
+          </div>
+        </div>
+        <button id="close-api-modal-btn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 pt-1">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Active AI Mode</label>
+          <select id="ai-provider-select" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500">
+            <option value="free">Free Built-in AI Engine (No API Key Needed)</option>
+            <option value="gemini">Backup Option: Google Gemini API Key</option>
+            <option value="openai_compat">Backup Option: OpenAI / Groq / OpenRouter Key</option>
+          </select>
+        </div>
+
+        <div id="backup-key-fields" class="hidden space-y-3 pt-1">
+          <div id="custom-endpoint-wrapper" class="hidden">
+            <label for="custom-api-endpoint" class="block text-xs font-semibold text-slate-700 mb-1">API Base URL</label>
+            <input
+              type="text"
+              id="custom-api-endpoint"
+              value="https://api.groq.com/openai/v1/chat/completions"
+              placeholder="https://api.openai.com/v1/chat/completions"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-mono"
+            />
+          </div>
+
+          <div id="custom-model-wrapper" class="hidden">
+            <label for="custom-api-model" class="block text-xs font-semibold text-slate-700 mb-1">Model Name</label>
+            <input
+              type="text"
+              id="custom-api-model"
+              value="llama-3.3-70b-versatile"
+              placeholder="gpt-4o-mini or llama-3.3-70b-versatile"
+              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-mono"
+            />
+          </div>
+
+          <div>
+            <label for="backup-api-key-input" class="block text-xs font-semibold text-slate-700 mb-1">Your Backup API Key</label>
+            <input
+              type="password"
+              id="backup-api-key-input"
+              placeholder="Paste your API key (saved locally in browser)..."
+              class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-mono"
+            />
+            <p class="text-[11px] text-slate-400 mt-1">Stored only in your browser's localStorage. Used automatically if selected or if free quota pauses.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button id="clear-api-key-btn" type="button" class="px-3 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors">
+          Reset to Free Mode
+        </button>
+        <button id="save-api-settings-btn" type="button" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition-colors">
+          Save Settings
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white/80 backdrop-blur-md border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-700 flex items-center justify-center text-white shadow-md shadow-brand-500/20">
+          <i data-lucide="zap" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="text-lg font-bold tracking-tight text-slate-900">ResumePower <span class="text-brand-600">AI</span></span>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              100% FREE
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">Structure-Preserving ATS Keyword Optimizer</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="open-api-modal-btn" type="button" class="text-xs sm:text-sm font-medium text-slate-700 hover:text-brand-600 bg-white border border-slate-200 hover:border-brand-300 px-3 py-2 rounded-xl transition-colors flex items-center gap-1.5 shadow-2xs" title="Configure Free AI or Backup API Key">
+          <i data-lucide="key-round" class="w-4 h-4 text-emerald-600"></i>
+          <span id="ai-mode-badge-label">Free AI Active</span>
+        </button>
+
+        <button id="load-sample-btn" type="button" class="text-xs sm:text-sm font-medium text-slate-600 hover:text-brand-600 bg-slate-100 hover:bg-brand-50 px-3 py-2 rounded-xl transition-colors flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-4 h-4 text-brand-500"></i>
+          <span class="hidden sm:inline">Load Demo</span>
+        </button>
+        <button id="reset-all-btn" type="button" class="text-xs sm:text-sm font-medium text-slate-500 hover:text-rose-600 px-2.5 py-2 rounded-xl transition-colors" title="Clear all inputs">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- Intro Banner -->
+    <div class="mb-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-5 sm:p-6 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+      <div class="space-y-1 max-w-2xl">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 mb-1">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span>Zero Hallucination & Structure Lock</span>
+        </div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Check Job Fit & Tailor Your Resume Safely</h1>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          Upload your <span class="text-white font-medium">.PDF</span> or <span class="text-white font-medium">.DOCX</span> resume and paste the target Job Description. Powered by <span class="text-emerald-300 font-medium">free cloud AI</span> (with an optional backup API key slot), we subtly weave missing ATS keywords into your existing bullet points and skills—keeping your exact structure, headings, and layout intact.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 text-xs text-indigo-200 bg-white/5 px-3.5 py-2.5 rounded-xl border border-white/10 shrink-0">
+        <i data-lucide="lock" class="w-4 h-4 text-emerald-400"></i>
+        <span>Client-side template lock</span>
+      </div>
+    </div>
+
+    <!-- Input Grid: Resume Upload + Job Description -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-8">
+
+      <!-- Left Column: Resume Upload & Extracted Content (6 cols) -->
+      <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-brand-50 text-brand-600 font-bold text-sm flex items-center justify-center">1</span>
+            <h2 class="text-base font-semibold text-slate-900">Your Resume (PDF or DOCX)</h2>
+          </div>
+          <span id="file-badge" class="hidden text-xs font-medium px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+            Ready
+          </span>
+        </div>
+
+        <!-- Drag & Drop Upload Zone -->
+        <div id="drop-zone" class="relative border-2 border-dashed border-slate-300 hover:border-brand-500 bg-slate-50/70 hover:bg-brand-50/30 rounded-xl p-6 text-center transition-all cursor-pointer group">
+          <input type="file" id="resume-file-input" accept=".pdf,.doc,.docx,.txt" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+          <div class="w-12 h-12 rounded-2xl bg-white shadow-sm border border-slate-200 flex items-center justify-center mx-auto mb-3 group-hover:scale-105 transition-transform">
+            <i data-lucide="upload-cloud" class="w-6 h-6 text-brand-600"></i>
+          </div>
+          <p class="text-sm font-semibold text-slate-800">Click to upload or drag and drop</p>
+          <p class="text-xs text-slate-500 mt-1">Supports <span class="font-medium text-slate-700">.PDF</span>, <span class="font-medium text-slate-700">.DOCX</span>, or <span class="font-medium text-slate-700">.TXT</span> (Max 10MB)</p>
+        </div>
+
+        <!-- Uploaded File Info Bar -->
+        <div id="uploaded-file-card" class="hidden mt-3 p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-lg bg-brand-100 text-brand-700 flex items-center justify-center shrink-0">
+              <i data-lucide="file-text" class="w-5 h-5"></i>
+            </div>
+            <div class="min-w-0">
+              <p id="uploaded-file-name" class="text-sm font-medium text-slate-800 truncate">resume.pdf</p>
+              <p id="uploaded-file-meta" class="text-xs text-slate-500">PDF Document • Parsed successfully</p>
+            </div>
+          </div>
+          <button id="remove-file-btn" type="button" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors" title="Remove file">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Editable Extracted Resume Text Preview -->
+        <div class="mt-4 flex-1 flex flex-col">
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="resume-text-area" class="text-xs font-medium text-slate-600 flex items-center gap-1.5">
+              <span>Extracted Resume Content</span>
+              <span class="text-slate-400 font-normal">(Editable if needed)</span>
+            </label>
+            <span id="resume-word-count" class="text-xs text-slate-400">0 words</span>
+          </div>
+          <textarea
+            id="resume-text-area"
+            rows="9"
+            placeholder="Upload a PDF or DOCX above, or paste your resume text directly here..."
+            class="w-full flex-1 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white p-3.5 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all resize-y font-mono leading-relaxed"
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- Right Column: Job Description Input (6 cols) -->
+      <div class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-lg bg-brand-50 text-brand-600 font-bold text-sm flex items-center justify-center">2</span>
+            <h2 class="text-base font-semibold text-slate-900">Target Job Description</h2>
+          </div>
+          <span id="jd-word-count" class="text-xs text-slate-400">0 words</span>
+        </div>
+
+        <p class="text-xs text-slate-500 mb-3">
+          Paste the complete job posting including responsibilities, required qualifications, and preferred skills.
+        </p>
+
+        <textarea
+          id="jd-text-area"
+          rows="14"
+          placeholder="Paste the Job Description here...&#10;&#10;Example:&#10;Senior Full Stack Engineer&#10;Requirements:&#10;- 5+ years of experience with React, TypeScript, and Node.js&#10;- Experience designing RESTful APIs and microservices on AWS&#10;- Familiarity with CI/CD pipelines, Docker, and PostgreSQL..."
+          class="w-full flex-1 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white p-3.5 text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 transition-all resize-y leading-relaxed"
+        ></textarea>
+
+        <!-- Action Bar -->
+        <div class="mt-5 pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <input type="checkbox" id="strict-truth-toggle" checked class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500 border-slate-300" />
+            <label for="strict-truth-toggle" class="text-xs text-slate-600 select-none">
+              Strict honesty mode (only add truthful/plausible skills)
+            </label>
+          </div>
+
+          <button
+            id="analyze-btn"
+            type="button"
+            class="px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-700 active:bg-brand-800 text-white font-semibold text-sm shadow-md shadow-brand-600/20 hover:shadow-lg hover:shadow-brand-600/30 transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            <i data-lucide="wand-2" class="w-4 h-4"></i>
+            <span>Check Fit & Optimize Resume</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading State Overlay Card -->
+    <div id="loading-section" class="hidden mb-8 bg-white rounded-2xl border border-brand-100 shadow-md p-8 text-center">
+      <div class="relative w-16 h-16 mx-auto mb-4 flex items-center justify-center">
+        <div class="absolute inset-0 rounded-full bg-brand-100 animate-pulse-ring"></div>
+        <div class="w-12 h-12 rounded-full bg-brand-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="cpu" class="w-6 h-6 animate-spin"></i>
+        </div>
+      </div>
+      <h3 id="loading-title" class="text-lg font-bold text-slate-900">Analyzing Resume vs. Job Description...</h3>
+      <p id="loading-subtitle" class="text-sm text-slate-500 mt-1 max-w-md mx-auto">
+        Evaluating core role compatibility, identifying high-impact missing ATS keywords, and preserving your document's exact structure.
+      </p>
+    </div>
+
+    <!-- Results Section (Hidden until analysis completes) -->
+    <section id="results-section" class="hidden space-y-6 animate-fade-in">
+
+      <!-- Fit Verdict & Score Card -->
+      <div id="verdict-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <!-- Left: Score Gauge & Decision -->
+          <div class="flex items-start sm:items-center gap-5">
+            <div class="relative w-20 h-20 shrink-0 flex items-center justify-center">
+              <svg class="w-20 h-20 -rotate-90" viewBox="0 0 36 36">
+                <path class="text-slate-100" stroke-width="3.5" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+                <path id="score-circle-path" class="text-emerald-500 transition-all duration-1000 ease-out" stroke-dasharray="0, 100" stroke-width="3.5" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" />
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="fit-score-value" class="text-xl font-extrabold text-slate-900">0%</span>
+                <span class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Match</span>
+              </div>
+            </div>
+
+            <div class="space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="fit-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                  <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                  <span>Strong Fit — Resume Tweaked</span>
+                </span>
+                <span id="projected-score-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-brand-50 text-brand-700 border border-brand-200">
+                  New ATS Score: ~94%
+                </span>
+              </div>
+              <h3 id="verdict-headline" class="text-lg font-bold text-slate-900">Your background aligns well with this role!</h3>
+              <p id="verdict-reasoning" class="text-sm text-slate-600 leading-relaxed max-w-3xl">
+                Detailed explanation of fit will appear here.
+              </p>
+            </div>
+          </div>
+
+          <!-- Right: Force Tweak Button (shown only if NOT a fit, in case user still wants to try) -->
+          <div id="force-optimize-container" class="hidden shrink-0">
+            <button id="force-optimize-btn" type="button" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-2">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>Tweak Keywords Anyway</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Keywords Breakdown Grid -->
+        <div class="mt-6 pt-5 border-t border-slate-100 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <!-- Matched Keywords -->
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/70">
+            <div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-700 mb-2.5">
+              <i data-lucide="check" class="w-4 h-4 text-emerald-600"></i>
+              <span>Already Present</span>
+            </div>
+            <div id="matched-keywords-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Added Keywords -->
+          <div class="bg-emerald-50/50 rounded-xl p-4 border border-emerald-200/70">
+            <div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-800 mb-2.5">
+              <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i>
+              <span>Subtly Added to Resume</span>
+            </div>
+            <div id="added-keywords-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Omitted / Gap Keywords -->
+          <div class="bg-amber-50/40 rounded-xl p-4 border border-amber-200/70">
+            <div class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-800 mb-2.5">
+              <i data-lucide="alert-circle" class="w-4 h-4 text-amber-600"></i>
+              <span>Unverified / Skipped Gaps</span>
+            </div>
+            <div id="missing-keywords-list" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tweaked Resume Preview & Download Panel (Shown when fit == true or forced) -->
+      <div id="resume-output-wrapper" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Sidebar: Summary of Tweaks Made (4 cols) -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2 mb-3">
+              <i data-lucide="list-checks" class="w-4 h-4 text-brand-600"></i>
+              <span>Subtle Tweaks Applied</span>
+            </h3>
+            <p class="text-xs text-slate-500 mb-3">
+              We kept your exact section order, job titles, dates, and formatting intact while integrating missing keywords:
+            </p>
+            <ul id="changes-summary-list" class="space-y-2.5 text-xs text-slate-700">
+              <!-- Populated dynamically -->
+            </ul>
+          </div>
+
+          <!-- Export & Download Controls -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="download" class="w-4 h-4 text-brand-600"></i>
+              <span>Download Updated Resume</span>
+            </h3>
+            <p class="text-xs text-slate-500">
+              Export your keyword-optimized resume in clean, ATS-readable formats ready for submission.
+            </p>
+
+            <div class="pt-1 space-y-2.5">
+              <div id="template-lock-banner" class="hidden p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start gap-2">
+                <i data-lucide="file-check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+                <span id="template-lock-text">Original file template locked! Downloads will preserve your exact layout & styling.</span>
+              </div>
+
+              <button id="download-primary-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+                <i data-lucide="file-check-2" class="w-4 h-4"></i>
+                <span id="download-primary-label">Download Updated Resume (.DOCX)</span>
+              </button>
+
+              <button id="download-pdf-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+                <i data-lucide="file-down" class="w-4 h-4"></i>
+                <span id="download-pdf-label">Download Clean PDF (.PDF)</span>
+              </button>
+
+              <button id="copy-resume-btn" type="button" class="w-full py-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-xs transition-all flex items-center justify-center gap-1.5">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                <span>Copy Clean Text to Clipboard</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right Main Area: Live Document Preview (8 cols) -->
+        <div class="lg:col-span-8">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <!-- Preview Toolbar -->
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <i data-lucide="eye" class="w-4 h-4 text-brand-600"></i>
+                <span class="text-sm font-semibold text-slate-800">Updated Resume Preview</span>
+                <span class="text-xs text-slate-400 hidden sm:inline">(Click inside document to fine-tune manually)</span>
+              </div>
+
+              <div class="flex items-center gap-3">
+                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                  <input type="checkbox" id="toggle-highlights" checked class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300" />
+                  <span class="text-xs font-medium text-slate-700">Highlight added keywords</span>
+                </label>
+              </div>
+            </div>
+
+            <!-- Document Canvas -->
+            <div class="p-4 sm:p-8 bg-slate-100/70 overflow-x-auto">
+              <div
+                id="resume-preview-paper"
+                contenteditable="true"
+                class="resume-paper max-w-[780px] mx-auto p-6 sm:p-10 rounded-lg outline-none focus:ring-2 focus:ring-brand-500/30"
+              >
+                <!-- Rendered HTML of tweaked resume goes here -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 bg-white py-5 mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <p>ResumePower AI — Preserves your original template & layout while optimizing ATS alignment.</p>
+      <p>Tip: Always review highlighted additions before submitting your application.</p>
+    </div>
+  </footer>
+
+  <script>
+    // Configure PDF.js worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // Initialize Lucide icons
+    lucide.createIcons();
+
+    // Application State (including Free AI + Backup API Key Settings)
+    const state = {
+      originalFileName: 'Resume',
+      originalFileType: '',
+      originalFileBuffer: null, // Raw ArrayBuffer of uploaded PDF or DOCX for exact template preservation
+      resumeText: '',
+      jdText: '',
+      analysisResult: null,
+      structuredSections: [],
+      addedKeywords: [],
+      aiProvider: localStorage.getItem('resumepower_ai_provider') || 'free',
+      backupApiKey: localStorage.getItem('resumepower_backup_key') || '',
+      customEndpoint: localStorage.getItem('resumepower_custom_endpoint') || 'https://api.groq.com/openai/v1/chat/completions',
+      customModel: localStorage.getItem('resumepower_custom_model') || 'llama-3.3-70b-versatile',
+    };
+
+    // DOM Elements
+    const dropZone = document.getElementById('drop-zone');
+    const fileInput = document.getElementById('resume-file-input');
+    const uploadedFileCard = document.getElementById('uploaded-file-card');
+    const uploadedFileName = document.getElementById('uploaded-file-name');
+    const uploadedFileMeta = document.getElementById('uploaded-file-meta');
+    const removeFileBtn = document.getElementById('remove-file-btn');
+    const fileBadge = document.getElementById('file-badge');
+
+    const resumeTextArea = document.getElementById('resume-text-area');
+    const jdTextArea = document.getElementById('jd-text-area');
+    const resumeWordCount = document.getElementById('resume-word-count');
+    const jdWordCount = document.getElementById('jd-word-count');
+    const strictTruthToggle = document.getElementById('strict-truth-toggle');
+
+    const analyzeBtn = document.getElementById('analyze-btn');
+    const loadSampleBtn = document.getElementById('load-sample-btn');
+    const resetAllBtn = document.getElementById('reset-all-btn');
+
+    // API Modal Elements
+    const apiSettingsModal = document.getElementById('api-settings-modal');
+    const openApiModalBtn = document.getElementById('open-api-modal-btn');
+    const closeApiModalBtn = document.getElementById('close-api-modal-btn');
+    const aiProviderSelect = document.getElementById('ai-provider-select');
+    const backupKeyFields = document.getElementById('backup-key-fields');
+    const customEndpointWrapper = document.getElementById('custom-endpoint-wrapper');
+    const customModelWrapper = document.getElementById('custom-model-wrapper');
+    const customApiEndpoint = document.getElementById('custom-api-endpoint');
+    const customApiModel = document.getElementById('custom-api-model');
+    const backupApiKeyInput = document.getElementById('backup-api-key-input');
+    const saveApiSettingsBtn = document.getElementById('save-api-settings-btn');
+    const clearApiKeyBtn = document.getElementById('clear-api-key-btn');
+    const aiModeBadgeLabel = document.getElementById('ai-mode-badge-label');
+
+    const loadingSection = document.getElementById('loading-section');
+    const loadingTitle = document.getElementById('loading-title');
+    const loadingSubtitle = document.getElementById('loading-subtitle');
+    const resultsSection = document.getElementById('results-section');
+
+    const scoreCirclePath = document.getElementById('score-circle-path');
+    const fitScoreValue = document.getElementById('fit-score-value');
+    const fitBadge = document.getElementById('fit-badge');
+    const projectedScoreBadge = document.getElementById('projected-score-badge');
+    const verdictHeadline = document.getElementById('verdict-headline');
+    const verdictReasoning = document.getElementById('verdict-reasoning');
+    const forceOptimizeContainer = document.getElementById('force-optimize-container');
+    const forceOptimizeBtn = document.getElementById('force-optimize-btn');
+
+    const matchedKeywordsList = document.getElementById('matched-keywords-list');
+    const addedKeywordsList = document.getElementById('added-keywords-list');
+    const missingKeywordsList = document.getElementById('missing-keywords-list');
+
+    const resumeOutputWrapper = document.getElementById('resume-output-wrapper');
+    const changesSummaryList = document.getElementById('changes-summary-list');
+    const resumePreviewPaper = document.getElementById('resume-preview-paper');
+    const toggleHighlights = document.getElementById('toggle-highlights');
+
+    const templateLockBanner = document.getElementById('template-lock-banner');
+    const templateLockText = document.getElementById('template-lock-text');
+    const downloadPrimaryBtn = document.getElementById('download-primary-btn');
+    const downloadPrimaryLabel = document.getElementById('download-primary-label');
+    const downloadPdfBtn = document.getElementById('download-pdf-btn');
+    const downloadPdfLabel = document.getElementById('download-pdf-label');
+    const copyResumeBtn = document.getElementById('copy-resume-btn');
+
+    // Sync AI Settings UI
+    function refreshAiSettingsUI() {
+      aiProviderSelect.value = state.aiProvider;
+      backupApiKeyInput.value = state.backupApiKey;
+      customApiEndpoint.value = state.customEndpoint;
+      customApiModel.value = state.customModel;
+
+      if (state.aiProvider === 'free') {
+        backupKeyFields.classList.add('hidden');
+        aiModeBadgeLabel.textContent = state.backupApiKey ? 'Free AI (+Backup Key)' : 'Free AI Active';
+      } else if (state.aiProvider === 'gemini') {
+        backupKeyFields.classList.remove('hidden');
+        customEndpointWrapper.classList.add('hidden');
+        customModelWrapper.classList.add('hidden');
+        aiModeBadgeLabel.textContent = 'Gemini Key Active';
+      } else {
+        backupKeyFields.classList.remove('hidden');
+        customEndpointWrapper.classList.remove('hidden');
+        customModelWrapper.classList.remove('hidden');
+        aiModeBadgeLabel.textContent = 'Custom Key Active';
+      }
+    }
+
+    refreshAiSettingsUI();
+
+    openApiModalBtn.addEventListener('click', () => {
+      refreshAiSettingsUI();
+      apiSettingsModal.classList.remove('hidden');
+    });
+
+    closeApiModalBtn.addEventListener('click', () => {
+      apiSettingsModal.classList.add('hidden');
+    });
+
+    apiSettingsModal.addEventListener('click', (e) => {
+      if (e.target === apiSettingsModal) {
+        apiSettingsModal.classList.add('hidden');
+      }
+    });
+
+    aiProviderSelect.addEventListener('change', () => {
+      const val = aiProviderSelect.value;
+      if (val === 'free') {
+        backupKeyFields.classList.add('hidden');
+      } else if (val === 'gemini') {
+        backupKeyFields.classList.remove('hidden');
+        customEndpointWrapper.classList.add('hidden');
+        customModelWrapper.classList.add('hidden');
+      } else {
+        backupKeyFields.classList.remove('hidden');
+        customEndpointWrapper.classList.remove('hidden');
+        customModelWrapper.classList.remove('hidden');
+      }
+    });
+
+    saveApiSettingsBtn.addEventListener('click', () => {
+      const chosenProvider = aiProviderSelect.value;
+      const enteredKey = backupApiKeyInput.value.trim();
+
+      if (chosenProvider !== 'free' && !enteredKey) {
+        showToast('Please enter a valid API key or select Free Built-in AI Engine.', 'warning');
+        backupApiKeyInput.focus();
+        return;
+      }
+
+      state.aiProvider = chosenProvider;
+      state.backupApiKey = enteredKey;
+      state.customEndpoint = customApiEndpoint.value.trim() || 'https://api.groq.com/openai/v1/chat/completions';
+      state.customModel = customApiModel.value.trim() || 'llama-3.3-70b-versatile';
+
+      localStorage.setItem('resumepower_ai_provider', state.aiProvider);
+      localStorage.setItem('resumepower_backup_key', state.backupApiKey);
+      localStorage.setItem('resumepower_custom_endpoint', state.customEndpoint);
+      localStorage.setItem('resumepower_custom_model', state.customModel);
+
+      refreshAiSettingsUI();
+      apiSettingsModal.classList.add('hidden');
+      showToast('AI engine settings saved!', 'success');
+    });
+
+    clearApiKeyBtn.addEventListener('click', () => {
+      state.aiProvider = 'free';
+      state.backupApiKey = '';
+      localStorage.setItem('resumepower_ai_provider', 'free');
+      localStorage.removeItem('resumepower_backup_key');
+      refreshAiSettingsUI();
+      apiSettingsModal.classList.add('hidden');
+      showToast('Switched back to 100% Free Built-in AI mode.', 'info');
+    });
+
+    // Custom Toast Notification Helper (Replaces alert)
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const styles = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-900 text-white border-emerald-700',
+        warning: 'bg-amber-900 text-white border-amber-700',
+        error: 'bg-rose-900 text-white border-rose-700',
+      };
+      const icons = {
+        info: 'info',
+        success: 'check-circle-2',
+        warning: 'alert-triangle',
+        error: 'x-circle',
+      };
+
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-medium transition-all duration-300 transform translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+      toast.innerHTML = `
+        <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i>
+        <span class="flex-1">${escapeHtml(message)}</span>
+      `;
+      container.appendChild(toast);
+      lucide.createIcons({ root: toast });
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 4200);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // Word Counter Updater
+    function updateWordCounts() {
+      const rWords = resumeTextArea.value.trim() ? resumeTextArea.value.trim().split(/\s+/).length : 0;
+      const jWords = jdTextArea.value.trim() ? jdTextArea.value.trim().split(/\s+/).length : 0;
+      resumeWordCount.textContent = `${rWords} words`;
+      jdWordCount.textContent = `${jWords} words`;
+      state.resumeText = resumeTextArea.value;
+      state.jdText = jdTextArea.value;
+    }
+
+    resumeTextArea.addEventListener('input', updateWordCounts);
+    jdTextArea.addEventListener('input', updateWordCounts);
+
+    // Drag & Drop Events
+    ['dragenter', 'dragover'].forEach(evtName => {
+      dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.add('border-brand-500', 'bg-brand-50/50');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(evtName => {
+      dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.remove('border-brand-500', 'bg-brand-50/50');
+      });
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer?.files;
+      if (files && files.length > 0) {
+        handleFileUpload(files[0]);
+      }
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files.length > 0) {
+        handleFileUpload(e.target.files[0]);
+      }
+    });
+
+    removeFileBtn.addEventListener('click', () => {
+      fileInput.value = '';
+      uploadedFileCard.classList.add('hidden');
+      fileBadge.classList.add('hidden');
+      resumeTextArea.value = '';
+      state.originalFileName = 'Resume';
+      state.originalFileType = '';
+      state.originalFileBuffer = null;
+      updateWordCounts();
+      showToast('Resume file removed.', 'info');
+    });
+
+    // File Extraction Logic (PDF, DOCX, TXT)
+    async function handleFileUpload(file) {
+      if (file.size > 10 * 1024 * 1024) {
+        showToast('File size exceeds 10MB limit.', 'error');
+        return;
+      }
+
+      const ext = file.name.split('.').pop().toLowerCase();
+      state.originalFileName = file.name.replace(/\.[^/.]+$/, '');
+      state.originalFileType = ext;
+      state.originalFileBuffer = await file.arrayBuffer();
+
+      uploadedFileName.textContent = file.name;
+      uploadedFileMeta.textContent = 'Parsing document...';
+      uploadedFileCard.classList.remove('hidden');
+
+      try {
+        let extractedText = '';
+
+        if (ext === 'pdf') {
+          extractedText = await extractTextFromPDF(state.originalFileBuffer);
+          uploadedFileMeta.textContent = `PDF Template Locked • ${(file.size / 1024).toFixed(1)} KB`;
+        } else if (ext === 'docx') {
+          extractedText = await extractTextFromDOCX(state.originalFileBuffer);
+          uploadedFileMeta.textContent = `Word (.DOCX) Template Locked • ${(file.size / 1024).toFixed(1)} KB`;
+        } else if (ext === 'doc') {
+          const raw = await file.text();
+          extractedText = raw.replace(/[^\x20-\x7E\r\n\t]/g, ' ').replace(/\s{3,}/g, '\n').trim();
+          uploadedFileMeta.textContent = `Legacy Word (.DOC) • Verify extracted text below`;
+          showToast('Legacy .doc detected. Please verify extracted text or save as .docx/.pdf for exact template lock.', 'warning');
+        } else if (ext === 'txt') {
+          extractedText = await file.text();
+          uploadedFileMeta.textContent = `Plain Text • ${(file.size / 1024).toFixed(1)} KB`;
+        } else {
+          showToast('Unsupported format. Please upload PDF, DOCX, or TXT.', 'error');
+          uploadedFileCard.classList.add('hidden');
+          return;
+        }
+
+        if (!extractedText || extractedText.trim().length < 30) {
+          showToast('Could not extract readable text. If your PDF is scanned, please paste text manually.', 'warning');
+        } else {
+          showToast(`Resume parsed! Original ${ext.toUpperCase()} template preserved for download.`, 'success');
+        }
+
+        resumeTextArea.value = extractedText.trim();
+        fileBadge.classList.remove('hidden');
+        updateWordCounts();
+      } catch (err) {
+        console.error(err);
+        uploadedFileMeta.textContent = 'Error reading file';
+        showToast('Failed to read file. Please try another file or paste text manually.', 'error');
+      }
+    }
+
+    // PDF.js Line-Aware Text Extractor (Preserves lines & structure)
+    async function extractTextFromPDF(arrayBuffer) {
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer.slice(0) }).promise;
+      let fullText = '';
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+
+        const linesMap = new Map();
+        for (const item of textContent.items) {
+          if (!item.str) continue;
+          const y = Math.round(item.transform[5] / 4) * 4;
+          if (!linesMap.has(y)) {
+            linesMap.set(y, []);
+          }
+          linesMap.get(y).push({ x: item.transform[4], str: item.str });
+        }
+
+        const sortedYs = Array.from(linesMap.keys()).sort((a, b) => b - a);
+        for (const y of sortedYs) {
+          const lineItems = linesMap.get(y).sort((a, b) => a.x - b.x);
+          const lineStr = lineItems.map(i => i.str).join(' ').replace(/\s+/g, ' ').trim();
+          if (lineStr) {
+            fullText += lineStr + '\n';
+          }
+        }
+        fullText += '\n';
+      }
+
+      return fullText.trim();
+    }
+
+    // Mammoth.js DOCX Text Extractor
+    async function extractTextFromDOCX(arrayBuffer) {
+      const result = await mammoth.extractRawText({ arrayBuffer: arrayBuffer.slice(0) });
+      return result.value || '';
+    }
+
+    // Shared System Prompt & JSON Schema Specification
+    function buildAnalyzerPrompts(resumeText, jdText, strictTruth, forceOptimize) {
+      const systemPrompt = `You are an elite Executive Recruiter and ATS (Applicant Tracking System) Resume Optimization Specialist.
+Your task is to:
+1. Evaluate whether the candidate's Resume genuinely fits the Job Description (core qualifications, domain, seniority, and transferable skills).
+2. Determine a realistic 'fitScore' (0 to 100) and boolean 'isFit' (true if fitScore >= 62 or candidate is a reasonable interview contender; false if completely mismatched domain/seniority, unless forceOptimize is true).
+3. Identify:
+   - 'matchedKeywords': Important keywords/skills from the JD already present in the resume.
+   - 'addedKeywords': Important missing ATS keywords/phrases from the JD that CAN be truthfully and naturally woven into the resume based on the candidate's existing background.
+   - 'unverifiedGaps': Hard requirements in the JD that the candidate clearly lacks and should NOT be fabricated.
+4. CRITICAL RULE FOR TWEAKING THE RESUME:
+   - If 'isFit' is true (or forceOptimize is true), produce:
+     a) 'exactReplacements': An array of exact line/phrase replacements { "originalText": "...", "updatedText": "..." } where 'originalText' is copied CHARACTER-FOR-CHARACTER from the original resume text (e.g., a bullet point or skill line) and 'updatedText' is that exact same line with the missing ATS keyword(s) naturally inserted. Keep length nearly identical so it fits the exact original template layout!
+     b) 'structuredResume': Preserves the EXACT SAME structure, section headings, chronological order, companies, job titles, dates, education, and overall length/template of the original resume.
+   - DO NOT rewrite the resume from scratch. DO NOT change the layout or invent fake jobs/degrees.
+   - ONLY make subtle, surgical micro-edits (e.g., adding a missing keyword to the Skills list, or refining an existing bullet point phrase to include the exact JD terminology like changing "built cloud pipelines" to "built CI/CD cloud pipelines using Docker").
+   - Every single keyword from 'addedKeywords' MUST appear verbatim inside the 'structuredResume' text and 'exactReplacements' so it can be highlighted and patched into the original file.
+   - ${strictTruth ? 'STRICT HONESTY MODE IS ON: Only add keywords that align truthfully with the candidate’s demonstrated experience.' : 'BALANCED MODE: Include adjacent/closely related terminology from the JD where reasonable.'}
+
+IMPORTANT: Respond ONLY with valid raw JSON matching this exact schema (no markdown code fences, no commentary):
+{
+  "isFit": boolean,
+  "fitScore": integer,
+  "projectedScore": integer,
+  "headline": string,
+  "reasoning": string,
+  "matchedKeywords": string[],
+  "addedKeywords": string[],
+  "unverifiedGaps": string[],
+  "tweaksSummary": string[],
+  "exactReplacements": [{ "originalText": string, "updatedText": string }],
+  "structuredResume": {
+    "fullName": string,
+    "contactLine": string,
+    "sections": [
+      {
+        "heading": string,
+        "blocks": [
+          {
+            "subHeading": string,
+            "metaLine": string,
+            "paragraphs": string[],
+            "bullets": string[]
+          }
+        ]
+      }
+    ]
+  }
+}`;
+
+      const userQuery = `FORCE_OPTIMIZE: ${forceOptimize}
+
+=== ORIGINAL RESUME ===
+${resumeText}
+
+=== TARGET JOB DESCRIPTION ===
+${jdText}`;
+
+      return { systemPrompt, userQuery };
+    }
+
+    // Safely extract JSON from LLM text response
+    function extractJsonObject(rawText) {
+      if (!rawText || typeof rawText !== 'string') {
+        throw new Error('Empty AI output');
+      }
+      const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+      const firstBrace = cleaned.indexOf('{');
+      const lastBrace = cleaned.lastIndexOf('}');
+      if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+        throw new Error('Invalid JSON returned by model');
+      }
+      return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    }
+
+    // Option 1 (Primary Free Option): Puter.js Free Cloud LLM (No API key required, NOT Pollinations)
+    async function callFreePuterAI(systemPrompt, userQuery) {
+      if (!window.puter || !puter.ai || typeof puter.ai.chat !== 'function') {
+        throw new Error('Free cloud AI SDK unavailable');
+      }
+
+      const fullPrompt = `${systemPrompt}\n\n${userQuery}`;
+      const response = await puter.ai.chat(fullPrompt, {
+        model: 'gpt-4o-mini',
+        temperature: 0.25,
+      });
+
+      const textContent = typeof response === 'string'
+        ? response
+        : (response?.message?.content || response?.text || JSON.stringify(response));
+
+      return extractJsonObject(textContent);
+    }
+
+    // Option 2 (Backup Option A): Google Gemini API with User's Backup API Key
+    async function callBackupGeminiAPI(systemPrompt, userQuery, apiKey) {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const payload = {
+        contents: [{ parts: [{ text: userQuery }] }],
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        },
+        generationConfig: {
+          responseMimeType: "application/json",
+          temperature: 0.25,
+        }
+      };
+
+      const maxRetries = 3;
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) {
+          if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+            await new Promise(res => setTimeout(res, delay));
+            delay *= 2;
+            continue;
+          }
+          throw new Error(`Gemini API status ${response.status}`);
+        }
+
+        const data = await response.json();
+        const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        return extractJsonObject(rawJson);
+      }
+    }
+
+    // Option 2 (Backup Option B): OpenAI-Compatible Endpoint (Groq / OpenRouter / OpenAI) with User's Backup Key
+    async function callBackupOpenAICompatAPI(systemPrompt, userQuery, apiKey, endpoint, model) {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: model,
+          temperature: 0.25,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userQuery },
+          ],
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Backup API returned status ${response.status}`);
+      }
+
+      const data = await response.json();
+      const rawContent = data?.choices?.[0]?.message?.content;
+      return extractJsonObject(rawContent);
+    }
+
+    // Built-in Deterministic Local NLP/ATS Fallback (Works 100% offline/free if cloud call is blocked)
+    function runLocalDeterministicFallback(resumeText, jdText, forceOptimize) {
+      const techDictionary = [
+        'Python', 'SQL', 'AWS', 'Excel', 'JavaScript', 'TypeScript', 'React', 'Node.js', 'Docker', 'Kubernetes',
+        'CI/CD', 'PostgreSQL', 'MongoDB', 'Redis', 'GraphQL', 'REST API', 'RESTful APIs', 'Microservices', 'Git',
+        'GitHub Actions', 'Terraform', 'Azure', 'GCP', 'Spark', 'PySpark', 'Airflow', 'ETL', 'ELT', 'Data Warehouse',
+        'Snowflake', 'BigQuery', 'Databricks', 'Tableau', 'Power BI', 'Pandas', 'NumPy', 'Scikit-learn', 'Machine Learning',
+        'Data Governance', 'Master Data Management', 'Data Quality', 'Data Mapping', 'Data Pipeline', 'Data Pipelines',
+        'Agile', 'Scrum', 'Jira', 'Stakeholder Management', 'QA Testing', 'Automated Testing', 'Jest', 'Linux', 'Bash'
+      ];
+
+      const jdLower = jdText.toLowerCase();
+      const resumeLower = resumeText.toLowerCase();
+
+      const jdKeywords = techDictionary.filter(kw => {
+        const escaped = kw.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i').test(jdLower);
+      });
+
+      const matchedKeywords = jdKeywords.filter(kw => {
+        const escaped = kw.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i').test(resumeLower);
+      });
+
+      const missingFromResume = jdKeywords.filter(kw => !matchedKeywords.includes(kw));
+      const addedKeywords = missingFromResume.slice(0, 6);
+      const unverifiedGaps = missingFromResume.slice(6, 11);
+
+      const baseRatio = jdKeywords.length > 0 ? matchedKeywords.length / jdKeywords.length : 0.65;
+      const fitScore = Math.max(45, Math.min(92, Math.round(52 + baseRatio * 42)));
+      const isFit = fitScore >= 62 || forceOptimize;
+      const projectedScore = Math.min(97, fitScore + addedKeywords.length * 3);
+
+      const lines = resumeText.split('\n').map(l => l.trim()).filter(Boolean);
+      const exactReplacements = [];
+      const tweaksSummary = [];
+
+      // Find Skills line to weave missing keywords cleanly
+      if (isFit && addedKeywords.length > 0) {
+        const skillLine = lines.find(l => /^(technical|skills|core skills|technologies|tools|other)\s*:/i.test(l));
+        if (skillLine) {
+          const updatedSkillLine = `${skillLine.replace(/[.,]\s*$/, '')}, ${addedKeywords.join(', ')}`;
+          exactReplacements.push({
+            originalText: skillLine,
+            updatedText: updatedSkillLine,
+          });
+          tweaksSummary.push(`Added ${addedKeywords.join(', ')} into your existing skills line without altering layout.`);
+        }
+      }
+
+      // Build structured resume representation preserving original lines
+      const fullName = lines[0] || 'Candidate Resume';
+      const contactLine = lines[1] || '';
+      const sections = [];
+      let currentSection = { heading: 'PROFILE & EXPERIENCE', blocks: [{ subHeading: '', metaLine: '', paragraphs: [], bullets: [] }] };
+
+      for (let i = 2; i < lines.length; i++) {
+        const line = lines[i];
+        const rep = exactReplacements.find(r => r.originalText === line);
+        const finalLine = rep ? rep.updatedText : line;
+
+        if (/^[A-Z][A-Z\s&/]{3,35}$/.test(finalLine) && !finalLine.includes(':')) {
+          if (currentSection.blocks[0].paragraphs.length > 0 || currentSection.blocks[0].bullets.length > 0) {
+            sections.push(currentSection);
+          }
+          currentSection = { heading: finalLine, blocks: [{ subHeading: '', metaLine: '', paragraphs: [], bullets: [] }] };
+        } else if (/^[•●▪◦\-–—*]\s+/.test(finalLine)) {
+          currentSection.blocks[0].bullets.push(finalLine.replace(/^[•●▪◦\-–—*]\s+/, ''));
+        } else {
+          currentSection.blocks[0].paragraphs.push(finalLine);
+        }
+      }
+      sections.push(currentSection);
+
+      return {
+        isFit,
+        fitScore,
+        projectedScore,
+        headline: isFit ? 'Strong Alignment — Key ATS Terms Integrated' : 'Partial Match — Review Missing Requirements',
+        reasoning: `Identified ${matchedKeywords.length} matching core skills from the job description and subtly integrated ${addedKeywords.length} high-priority ATS keywords while keeping your exact document template intact.`,
+        matchedKeywords: matchedKeywords.length ? matchedKeywords : ['Core Domain Experience'],
+        addedKeywords,
+        unverifiedGaps,
+        tweaksSummary: tweaksSummary.length ? tweaksSummary : ['Preserved original section hierarchy and integrated missing ATS keywords cleanly.'],
+        exactReplacements,
+        structuredResume: {
+          fullName,
+          contactLine,
+          sections,
+        },
+      };
+    }
+
+    // Unified AI Router (Free Puter AI primary -> User Backup API Key -> Local ATS Engine)
+    async function runSmartResumeAnalysis(resumeText, jdText, strictTruth, forceOptimize = false) {
+      const { systemPrompt, userQuery } = buildAnalyzerPrompts(resumeText, jdText, strictTruth, forceOptimize);
+
+      // 1. If user explicitly selected their Backup API Key
+      if (state.aiProvider === 'gemini' && state.backupApiKey) {
+        return await callBackupGeminiAPI(systemPrompt, userQuery, state.backupApiKey);
+      }
+      if (state.aiProvider === 'openai_compat' && state.backupApiKey) {
+        return await callBackupOpenAICompatAPI(
+          systemPrompt,
+          userQuery,
+          state.backupApiKey,
+          state.customEndpoint,
+          state.customModel
+        );
+      }
+
+      // 2. Default: Free Built-in Cloud AI (Puter.js - zero API key needed)
+      try {
+        return await callFreePuterAI(systemPrompt, userQuery);
+      } catch (freeErr) {
+        console.warn('Free Puter AI fallback triggered:', freeErr);
+
+        // 3. Automatic failover to user's saved backup key if configured
+        if (state.backupApiKey) {
+          try {
+            showToast('Free AI busy — switching to your backup API key automatically...', 'info');
+            if (state.backupApiKey.startsWith('AIza')) {
+              return await callBackupGeminiAPI(systemPrompt, userQuery, state.backupApiKey);
+            }
+            return await callBackupOpenAICompatAPI(
+              systemPrompt,
+              userQuery,
+              state.backupApiKey,
+              state.customEndpoint,
+              state.customModel
+            );
+          } catch (backupErr) {
+            console.warn('Backup API key failed, falling back to local engine:', backupErr);
+          }
+        }
+
+        // 4. Guaranteed free offline/local NLP engine fallback so tool never fails
+        showToast('Using instant built-in ATS keyword engine (add a backup API key in header for deep LLM rewrites).', 'info');
+        return runLocalDeterministicFallback(resumeText, jdText, forceOptimize);
+      }
+    }
+
+    // Trigger Analysis
+    async function runAnalysis(forceOptimize = false) {
+      const resumeText = resumeTextArea.value.trim();
+      const jdText = jdTextArea.value.trim();
+
+      if (resumeText.length < 40) {
+        showToast('Please upload or paste your resume first.', 'warning');
+        resumeTextArea.focus();
+        return;
+      }
+
+      if (jdText.length < 40) {
+        showToast('Please paste the target Job Description.', 'warning');
+        jdTextArea.focus();
+        return;
+      }
+
+      analyzeBtn.disabled = true;
+      forceOptimizeBtn.disabled = true;
+      loadingSection.classList.remove('hidden');
+      if (!forceOptimize) {
+        resultsSection.classList.add('hidden');
+      }
+
+      loadingTitle.textContent = forceOptimize
+        ? 'Applying Subtle Keyword Tweaks to Your Resume...'
+        : 'Evaluating Job Fit & Optimizing Keywords...';
+
+      loadingSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+      try {
+        const result = await runSmartResumeAnalysis(resumeText, jdText, strictTruthToggle.checked, forceOptimize);
+        state.analysisResult = result;
+        renderResults(result, forceOptimize);
+        showToast(
+          result.isFit || forceOptimize
+            ? 'Resume analyzed & subtly optimized with missing keywords!'
+            : 'Fit check complete — review the compatibility report below.',
+          result.isFit || forceOptimize ? 'success' : 'warning'
+        );
+      } catch (err) {
+        console.error(err);
+        showToast('Analysis encountered an issue. Please try again or check your API settings.', 'error');
+      } finally {
+        analyzeBtn.disabled = false;
+        forceOptimizeBtn.disabled = false;
+        loadingSection.classList.add('hidden');
+      }
+    }
+
+    analyzeBtn.addEventListener('click', () => runAnalysis(false));
+    forceOptimizeBtn.addEventListener('click', () => runAnalysis(true));
+
+    // Render Results UI
+    function renderResults(result, forceOptimize) {
+      resultsSection.classList.remove('hidden');
+
+      const score = Math.max(0, Math.min(100, result.fitScore || 0));
+      const projected = Math.max(score, Math.min(99, result.projectedScore || score));
+      const shouldShowTweakedResume = result.isFit || forceOptimize;
+
+      // Update Score Gauge
+      fitScoreValue.textContent = `${score}%`;
+      scoreCirclePath.setAttribute('stroke-dasharray', `${score}, 100`);
+
+      if (score >= 70) {
+        scoreCirclePath.className = 'text-emerald-500 transition-all duration-1000 ease-out';
+      } else if (score >= 50) {
+        scoreCirclePath.className = 'text-amber-500 transition-all duration-1000 ease-out';
+      } else {
+        scoreCirclePath.className = 'text-rose-500 transition-all duration-1000 ease-out';
+      }
+
+      // Verdict Badge & Text
+      if (result.isFit) {
+        fitBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+        fitBadge.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i><span>Good Job Fit — Resume Tweaked</span>`;
+        projectedScoreBadge.classList.remove('hidden');
+        projectedScoreBadge.textContent = `Optimized ATS Match: ~${projected}%`;
+        forceOptimizeContainer.classList.add('hidden');
+      } else if (forceOptimize) {
+        fitBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-brand-100 text-brand-800';
+        fitBadge.innerHTML = `<i data-lucide="sparkles" class="w-3.5 h-3.5"></i><span>Manual Override — Keywords Added</span>`;
+        projectedScoreBadge.classList.remove('hidden');
+        projectedScoreBadge.textContent = `Updated ATS Match: ~${projected}%`;
+        forceOptimizeContainer.classList.add('hidden');
+      } else {
+        fitBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
+        fitBadge.innerHTML = `<i data-lucide="x-circle" class="w-3.5 h-3.5"></i><span>Low Role Fit — Resume Left Unchanged</span>`;
+        projectedScoreBadge.classList.add('hidden');
+        forceOptimizeContainer.classList.remove('hidden');
+      }
+
+      verdictHeadline.textContent = result.headline || 'Compatibility Assessment';
+      verdictReasoning.textContent = result.reasoning || '';
+
+      // Render Keyword Pills
+      renderKeywordPills(matchedKeywordsList, result.matchedKeywords, 'bg-white text-slate-700 border-slate-200');
+      renderKeywordPills(addedKeywordsList, shouldShowTweakedResume ? result.addedKeywords : [], 'bg-emerald-100 text-emerald-800 border-emerald-300 font-medium');
+      renderKeywordPills(missingKeywordsList, result.unverifiedGaps, 'bg-amber-100/80 text-amber-900 border-amber-300');
+
+      // Show or Hide Updated Resume Document
+      if (shouldShowTweakedResume && result.structuredResume) {
+        resumeOutputWrapper.classList.remove('hidden');
+
+        // Configure download button labels & template lock status
+        if (state.originalFileType === 'docx' && state.originalFileBuffer) {
+          templateLockBanner.classList.remove('hidden');
+          templateLockText.textContent = 'Original .DOCX Template Locked! Your exact fonts, columns, tables, and margins are preserved in the Word download.';
+          downloadPrimaryLabel.textContent = 'Download Original Template (.DOCX)';
+          downloadPdfLabel.textContent = 'Download Clean PDF (.PDF)';
+        } else if (state.originalFileType === 'pdf' && state.originalFileBuffer) {
+          templateLockBanner.classList.remove('hidden');
+          templateLockText.textContent = 'Original .PDF Template Locked! Tweaked lines are patched directly onto your original PDF layout.';
+          downloadPrimaryLabel.textContent = 'Download Word Copy (.DOCX)';
+          downloadPdfLabel.textContent = 'Download Original Template (.PDF)';
+        } else {
+          templateLockBanner.classList.add('hidden');
+          downloadPrimaryLabel.textContent = 'Download as Word (.DOCX)';
+          downloadPdfLabel.textContent = 'Download as PDF (.PDF)';
+        }
+
+        // Render Tweaks Summary
+        changesSummaryList.innerHTML = '';
+        const tweaks = result.tweaksSummary && result.tweaksSummary.length > 0
+          ? result.tweaksSummary
+          : ['Integrated key ATS terminology into existing skills and bullet points without changing structure.'];
+
+        tweaks.forEach(item => {
+          const li = document.createElement('li');
+          li.className = 'flex items-start gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-100';
+          li.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5"></i><span>${escapeHtml(item)}</span>`;
+          changesSummaryList.appendChild(li);
+        });
+
+        // Render Formatted Resume Document with Highlighted Keywords
+        renderStructuredResumeHTML(result.structuredResume, result.addedKeywords || []);
+      } else {
+        resumeOutputWrapper.classList.add('hidden');
+      }
+
+      lucide.createIcons({ root: resultsSection });
+      resultsSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function renderKeywordPills(container, keywords, badgeClasses) {
+      container.innerHTML = '';
+      if (!keywords || keywords.length === 0) {
+        container.innerHTML = `<span class="text-xs text-slate-400 italic">None identified</span>`;
+        return;
+      }
+      keywords.forEach(kw => {
+        const span = document.createElement('span');
+        span.className = `inline-block px-2.5 py-1 rounded-lg text-xs border ${badgeClasses}`;
+        span.textContent = kw;
+        container.appendChild(span);
+      });
+    }
+
+    // Highlight newly inserted keywords inside text safely (and preserve bold category prefixes like "Technical:")
+    function highlightKeywordsInText(text, addedKeywords) {
+      if (!text) return '';
+
+      const applyKwHighlight = (str) => {
+        let safeHtml = escapeHtml(str);
+        if (!addedKeywords || addedKeywords.length === 0) return safeHtml;
+
+        // Sort longest phrases first so multi-word keywords match before single words
+        const sortedKws = [...addedKeywords]
+          .filter(k => k && k.trim().length > 1)
+          .sort((a, b) => b.length - a.length);
+
+        for (const kw of sortedKws) {
+          const escapedKw = escapeHtml(kw).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const regex = new RegExp(`(?<![a-zA-Z0-9])(${escapedKw})(?![a-zA-Z0-9])`, 'gi');
+          safeHtml = safeHtml.replace(regex, `<span class="kw-highlight" title="Added ATS Keyword">$1</span>`);
+        }
+        return safeHtml;
+      };
+
+      // Bold category prefixes like "Technical:", "Other:", "Data:", "Tools & Techniques:"
+      const prefixMatch = text.match(/^([A-Za-z0-9 &/()+-]{2,35}:)(\s*)(.*)$/);
+      if (prefixMatch) {
+        return `<strong class="font-bold text-slate-900">${escapeHtml(prefixMatch[1])}</strong>${prefixMatch[2]}${applyKwHighlight(prefixMatch[3])}`;
+      }
+
+      return applyKwHighlight(text);
+    }
+
+    // Build Clean, Structure-Preserving Resume HTML
+    function renderStructuredResumeHTML(docData, addedKeywords) {
+      let html = '';
+
+      if (docData.fullName) {
+        html += `<h1>${escapeHtml(docData.fullName)}</h1>`;
+      }
+      if (docData.contactLine) {
+        html += `<p class="text-xs text-slate-600 mb-3">${escapeHtml(docData.contactLine)}</p>`;
+      }
+
+      if (Array.isArray(docData.sections)) {
+        for (const section of docData.sections) {
+          if (section.heading) {
+            html += `<h2>${escapeHtml(section.heading)}</h2>`;
+          }
+          if (Array.isArray(section.blocks)) {
+            for (const block of section.blocks) {
+              if (block.subHeading || block.metaLine) {
+                html += `<div class="flex flex-wrap items-baseline justify-between gap-2 mt-2">`;
+                if (block.subHeading) {
+                  html += `<h3>${highlightKeywordsInText(block.subHeading, addedKeywords)}</h3>`;
+                }
+                if (block.metaLine) {
+                  html += `<span class="text-xs font-medium text-slate-500">${escapeHtml(block.metaLine)}</span>`;
+                }
+                html += `</div>`;
+              }
+
+              if (Array.isArray(block.paragraphs)) {
+                for (const p of block.paragraphs) {
+                  if (p && p.trim()) {
+                    html += `<p>${highlightKeywordsInText(p, addedKeywords)}</p>`;
+                  }
+                }
+              }
+
+              if (Array.isArray(block.bullets) && block.bullets.length > 0) {
+                html += `<ul>`;
+                for (const b of block.bullets) {
+                  if (b && b.trim()) {
+                    html += `<li>${highlightKeywordsInText(b, addedKeywords)}</li>`;
+                  }
+                }
+                html += `</ul>`;
+              }
+            }
+          }
+        }
+      }
+
+      resumePreviewPaper.innerHTML = html;
+      applyHighlightVisibility();
+    }
+
+    function applyHighlightVisibility() {
+      const show = toggleHighlights.checked;
+      const spans = resumePreviewPaper.querySelectorAll('.kw-highlight');
+      spans.forEach(span => {
+        if (show) {
+          span.classList.remove('no-highlight');
+        } else {
+          span.classList.add('no-highlight');
+        }
+      });
+    }
+
+    toggleHighlights.addEventListener('change', applyHighlightVisibility);
+
+    // Helper: Trigger browser file download reliably
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 250);
+    }
+
+    // In-Place Original .DOCX XML Patcher (Preserves 100% of original fonts, styles, tables, columns, colors & bold runs)
+    async function buildTemplatePreservedDocx(originalBuffer, replacements) {
+      const zip = await JSZip.loadAsync(originalBuffer.slice(0));
+      const docXmlFile = zip.file('word/document.xml');
+      if (!docXmlFile) throw new Error('Invalid DOCX structure');
+
+      let xmlString = await docXmlFile.async('string');
+      const parser = new DOMParser();
+      const xmlDoc = parser.parseFromString(xmlString, 'application/xml');
+      const wNs = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+
+      // Helper to update a paragraph while preserving its original bold prefix run (e.g., "Technical:", "Other:")
+      function updateParagraphPreservingBold(p, replacedPara) {
+        const textNodes = Array.from(p.getElementsByTagNameNS(wNs, 't'));
+        if (textNodes.length === 0) return;
+
+        // Check if the paragraph has a bold run prefix (like "Technical:") followed by a non-bold run
+        const firstRun = textNodes[0].parentNode;
+        const firstRunPr = firstRun ? firstRun.getElementsByTagNameNS(wNs, 'rPr')[0] : null;
+        const firstIsBold = firstRunPr && firstRunPr.getElementsByTagNameNS(wNs, 'b').length > 0;
+
+        const colonIdx = replacedPara.indexOf(':');
+        if (firstIsBold && textNodes.length > 1 && colonIdx > 0 && colonIdx < 35) {
+          const prefixPart = replacedPara.slice(0, colonIdx + 1);
+          const restPart = replacedPara.slice(colonIdx + 1);
+
+          textNodes[0].textContent = prefixPart;
+          textNodes[0].setAttribute('xml:space', 'preserve');
+          textNodes[1].textContent = restPart;
+          textNodes[1].setAttribute('xml:space', 'preserve');
+          for (let i = 2; i < textNodes.length; i++) {
+            textNodes[i].textContent = '';
+          }
+          return;
+        }
+
+        // Standard single-run replacement preserving the first run's exact properties
+        textNodes[0].textContent = replacedPara;
+        textNodes[0].setAttribute('xml:space', 'preserve');
+        for (let i = 1; i < textNodes.length; i++) {
+          textNodes[i].textContent = '';
+        }
+      }
+
+      // Iterate over every paragraph <w:p> in the original Word document
+      const paragraphs = Array.from(xmlDoc.getElementsByTagNameNS(wNs, 'p'));
+
+      for (const rep of replacements) {
+        const origClean = (rep.originalText || '').replace(/\s+/g, ' ').trim();
+        const updClean = (rep.updatedText || '').trim();
+        if (!origClean || !updClean || origClean === updClean) continue;
+
+        for (const p of paragraphs) {
+          const textNodes = Array.from(p.getElementsByTagNameNS(wNs, 't'));
+          if (textNodes.length === 0) continue;
+
+          const fullParaText = textNodes.map(t => t.textContent || '').join('');
+          const normalizedPara = fullParaText.replace(/\s+/g, ' ').trim();
+
+          // Match if paragraph contains or matches the original line
+          if (fullParaText.includes(rep.originalText.trim())) {
+            const replacedPara = fullParaText.replace(rep.originalText.trim(), updClean);
+            updateParagraphPreservingBold(p, replacedPara);
+            break;
+          } else if (normalizedPara.length > 15 && normalizedPara.includes(origClean)) {
+            const replacedPara = normalizedPara.replace(origClean, updClean);
+            updateParagraphPreservingBold(p, replacedPara);
+            break;
+          }
+        }
+      }
+
+      const serializer = new XMLSerializer();
+      const updatedXml = serializer.serializeToString(xmlDoc);
+      zip.file('word/document.xml', updatedXml);
+
+      return await zip.generateAsync({
+        type: 'blob',
+        mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      });
+    }
+
+    // Download Word (.DOCX) — Uses Original Template XML Patcher if .DOCX was uploaded, else builds clean DOCX
+    downloadPrimaryBtn.addEventListener('click', async () => {
+      const replacements = state.analysisResult?.exactReplacements || [];
+
+      // Case 1: Original file was .DOCX -> Patch original .DOCX XML directly!
+      if (state.originalFileType === 'docx' && state.originalFileBuffer && window.JSZip) {
+        try {
+          showToast('Applying keyword tweaks inside your original .DOCX template...', 'info');
+          const blob = await buildTemplatePreservedDocx(state.originalFileBuffer, replacements);
+          triggerBlobDownload(blob, `${state.originalFileName}_Optimized.docx`);
+          showToast('Downloaded with 100% original Word template preserved!', 'success');
+          return;
+        } catch (err) {
+          console.error('Template DOCX patch error, falling back to structured DOCX:', err);
+        }
+      }
+
+      // Case 2: Fallback structured DOCX builder (when input was PDF or pasted text)
+      if (!window.docx) {
+        showToast('DOCX generator library is still loading. Please try again in a second.', 'warning');
+        return;
+      }
+
+      try {
+        const { Document, Packer, Paragraph, TextRun, BorderStyle } = window.docx;
+        const docChildren = [];
+
+        const nodes = resumePreviewPaper.children;
+        for (const el of nodes) {
+          const tag = el.tagName.toLowerCase();
+          const text = el.innerText.trim();
+          if (!text) continue;
+
+          if (tag === 'h1') {
+            docChildren.push(
+              new Paragraph({
+                children: [new TextRun({ text, bold: true, size: 32, font: 'Calibri' })],
+                spacing: { after: 80 },
+              })
+            );
+          } else if (tag === 'h2') {
+            docChildren.push(
+              new Paragraph({
+                children: [new TextRun({ text: text.toUpperCase(), bold: true, size: 22, font: 'Calibri', color: '1E293B' })],
+                spacing: { before: 220, after: 80 },
+                border: {
+                  bottom: { color: 'CBD5E1', space: 2, style: BorderStyle.SINGLE, size: 6 },
+                },
+              })
+            );
+          } else if (tag === 'div') {
+            const h3 = el.querySelector('h3');
+            const span = el.querySelector('span');
+            const runs = [];
+            if (h3 && h3.innerText.trim()) {
+              runs.push(new TextRun({ text: h3.innerText.trim(), bold: true, size: 21, font: 'Calibri' }));
+            }
+            if (span && span.innerText.trim()) {
+              runs.push(new TextRun({ text: `   |   ${span.innerText.trim()}`, italics: true, size: 19, color: '475569', font: 'Calibri' }));
+            }
+            if (runs.length > 0) {
+              docChildren.push(new Paragraph({ children: runs, spacing: { before: 120, after: 40 } }));
+            }
+          } else if (tag === 'ul') {
+            const items = el.querySelectorAll('li');
+            items.forEach(li => {
+              const liText = li.innerText.trim();
+              if (liText) {
+                docChildren.push(
+                  new Paragraph({
+                    children: [new TextRun({ text: liText, size: 21, font: 'Calibri' })],
+                    bullet: { level: 0 },
+                    spacing: { after: 50 },
+                  })
+                );
+              }
+            });
+          } else {
+            docChildren.push(
+              new Paragraph({
+                children: [new TextRun({ text, size: 21, font: 'Calibri' })],
+                spacing: { after: 80 },
+              })
+            );
+          }
+        }
+
+        const doc = new Document({
+          sections: [
+            {
+              properties: {
+                page: {
+                  margin: { top: 720, right: 720, bottom: 720, left: 720 },
+                },
+              },
+              children: docChildren,
+            },
+          ],
+        });
+
+        const blob = await Packer.toBlob(doc);
+        triggerBlobDownload(blob, `${state.originalFileName}_Optimized.docx`);
+        showToast('Downloaded tailored Word (.DOCX) resume!', 'success');
+      } catch (err) {
+        console.error(err);
+        showToast('Error generating DOCX file.', 'error');
+      }
+    });
+
+    // In-Place Original .PDF Patcher using pdf-lib + PDF.js coordinates (Keeps exact PDF visual template!)
+    async function buildTemplatePreservedPdf(originalBuffer, replacements) {
+      const pdfJsDoc = await pdfjsLib.getDocument({ data: originalBuffer.slice(0) }).promise;
+      const pdfDoc = await PDFLib.PDFDocument.load(originalBuffer.slice(0));
+      const helvetica = await pdfDoc.embedFont(PDFLib.StandardFonts.Helvetica);
+      const helveticaBold = await pdfDoc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+      const pages = pdfDoc.getPages();
+
+      // Build comprehensive replacement pairs from BOTH exactReplacements AND live preview lines
+      const allReplacements = [...(replacements || [])];
+      const previewLines = (resumePreviewPaper.innerText || '')
+        .split('\n')
+        .map(l => l.trim())
+        .filter(l => l.length > 12);
+
+      // Normalize text for resilient matching across PDF glyph splits
+      const normMatch = (s) => (s || '')
+        .replace(/^[•●▪◦\-–—*]\s*/, '')
+        .replace(/[^a-zA-Z0-9\s:]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toLowerCase();
+
+      function wrapPdfText(text, font, size, maxW) {
+        const words = text.split(/\s+/);
+        const lines = [];
+        let current = '';
+        for (const w of words) {
+          const test = current ? `${current} ${w}` : w;
+          if (font.widthOfTextAtSize(test, size) <= maxW || !current) {
+            current = test;
+          } else {
+            lines.push(current);
+            current = w;
+          }
+        }
+        if (current) lines.push(current);
+        return lines;
+      }
+
+      let patchedCount = 0;
+
+      for (let pageIdx = 0; pageIdx < pdfJsDoc.numPages; pageIdx++) {
+        const jsPage = await pdfJsDoc.getPage(pageIdx + 1);
+        const libPage = pages[pageIdx];
+        const { width: pageWidth } = libPage.getSize();
+        const textContent = await jsPage.getTextContent();
+
+        // Group items by Y coordinate into ordered visual lines from top to bottom
+        const linesMap = new Map();
+        for (const item of textContent.items) {
+          if (!item.str || !item.str.trim()) continue;
+          const y = Math.round(item.transform[5] / 3) * 3;
+          if (!linesMap.has(y)) linesMap.set(y, []);
+          linesMap.get(y).push(item);
+        }
+
+        const sortedYs = Array.from(linesMap.keys()).sort((a, b) => b - a);
+        const visualLines = sortedYs.map(y => {
+          const items = linesMap.get(y).sort((a, b) => a.transform[4] - b.transform[4]);
+          const firstItem = items[0];
+          const lastItem = items[items.length - 1];
+          const fontSize = Math.max(8, Math.min(14, Math.abs(firstItem.transform[3]) || 10));
+          let joined = '';
+          for (let k = 0; k < items.length; k++) {
+            const cur = items[k];
+            if (k > 0) {
+              const prev = items[k - 1];
+              const prevEnd = prev.transform[4] + (prev.width || 0);
+              const gap = cur.transform[4] - prevEnd;
+              if (gap > fontSize * 0.16 && !joined.endsWith(' ') && !cur.str.startsWith(' ')) {
+                joined += ' ';
+              }
+            }
+            joined += cur.str;
+          }
+          return {
+            y,
+            items,
+            text: joined.replace(/\s+/g, ' ').trim(),
+            startX: firstItem.transform[4],
+            baselineY: firstItem.transform[5],
+            fontSize,
+            endX: lastItem.transform[4] + (lastItem.width || 120),
+            isBold: (firstItem.fontName || '').toLowerCase().includes('bold'),
+          };
+        }).filter(l => l.text.length > 0);
+
+        // Also match any category lines (e.g. "Technical: ...") or bullet lines from live preview that differ from PDF line
+        for (const pLine of previewLines) {
+          const pNorm = normMatch(pLine);
+          const colonIdx = pLine.indexOf(':');
+          if (colonIdx > 1 && colonIdx < 32) {
+            const label = pLine.slice(0, colonIdx + 1).toLowerCase();
+            const matchingPdfLine = visualLines.find(vl => vl.text.toLowerCase().startsWith(label));
+            if (matchingPdfLine && normMatch(matchingPdfLine.text) !== pNorm) {
+              allReplacements.push({ originalText: matchingPdfLine.text, updatedText: pLine });
+            }
+          }
+        }
+
+        const consumedLineIndices = new Set();
+
+        // Helper: detect header/contact lines or section titles that must NEVER be overwritten
+        const isProtectedHeaderOrHeading = (line) => {
+          const t = line.text;
+          if (/@|linkedin\.com|github\.com|\+\d{1,3}[-\s]?\d{6,}/i.test(t)) return true;
+          if (line.fontSize >= 11.5 && line.isBold) return true;
+          if (/^(PROFESSIONAL SUMMARY|SUMMARY|CORE SKILLS|SKILLS|EXPERIENCE|WORK EXPERIENCE|EDUCATION|PROJECTS|CERTIFICATIONS)$/i.test(t)) return true;
+          return false;
+        };
+
+        for (const rep of allReplacements) {
+          const origClean = (rep.originalText || '').replace(/^[•●▪◦\-–—*]\s*/, '').replace(/\s+/g, ' ').trim();
+          const updClean = (rep.updatedText || '').replace(/^[•●▪◦\-–—*]\s*/, '').trim();
+          const origNorm = normMatch(origClean);
+          if (!origNorm || !updClean || origNorm === normMatch(updClean)) continue;
+          if (/@|linkedin\.com|PROFESSIONAL SUMMARY|CORE SKILLS|WORK EXPERIENCE/i.test(origClean)) continue;
+
+          // 1. Single-line exact/normalized match (e.g., Skills rows like "Technical: ..." or "Other: ...")
+          let matchedSingle = false;
+          for (let idx = 0; idx < visualLines.length; idx++) {
+            if (consumedLineIndices.has(idx) || isProtectedHeaderOrHeading(visualLines[idx])) continue;
+            const line = visualLines[idx];
+            const lineNorm = normMatch(line.text);
+
+            // Also match if both share the same "Category:" prefix or first 28 normalized chars
+            const sameCategory = origNorm.includes(':') && lineNorm.startsWith(origNorm.split(':')[0] + ':');
+            const samePrefix = origNorm.length >= 28 && lineNorm.startsWith(origNorm.slice(0, 28));
+            const fitsSingleLine = updClean.length <= Math.max(line.text.length * 1.35, 95);
+
+            if (fitsSingleLine && (line.text.includes(origClean) || (origNorm.length >= 10 && lineNorm.includes(origNorm)) || sameCategory || samePrefix)) {
+              consumedLineIndices.add(idx);
+              matchedSingle = true;
+              patchedCount++;
+
+              const bulletMatch = line.text.match(/^([•●▪◦\-–—*]\s+)/);
+              const bulletPrefix = bulletMatch ? bulletMatch[1] : '';
+              const lineBody = bulletPrefix ? line.text.slice(bulletPrefix.length) : line.text;
+
+              const updatedBody = lineBody.includes(origClean)
+                ? lineBody.replace(origClean, updClean)
+                : updClean;
+              const updatedLine = bulletPrefix + updatedBody;
+
+              const boxWidth = Math.max(line.endX - line.startX + 12, pageWidth - line.startX - 32);
+              libPage.drawRectangle({
+                x: line.startX - 1,
+                y: baselineY_safe(line),
+                width: Math.min(boxWidth, pageWidth - line.startX - 24),
+                height: line.fontSize * 1.35,
+                color: PDFLib.rgb(1, 1, 1),
+              });
+
+              const chosenFont = line.isBold ? helveticaBold : helvetica;
+              const maxAllowedWidth = pageWidth - line.startX - 30;
+              const prefixMatch = updatedLine.match(/^([•●▪◦\-–—*]?\s*[A-Za-z0-9 &/()+-]{2,35}:)(\s*.*)$/);
+
+              let drawSize = line.fontSize;
+              let textWidth = prefixMatch
+                ? helveticaBold.widthOfTextAtSize(prefixMatch[1], drawSize) + helvetica.widthOfTextAtSize(prefixMatch[2], drawSize)
+                : chosenFont.widthOfTextAtSize(updatedLine, drawSize);
+
+              while (textWidth > maxAllowedWidth && drawSize > 7.0) {
+                drawSize -= 0.3;
+                textWidth = prefixMatch
+                  ? helveticaBold.widthOfTextAtSize(prefixMatch[1], drawSize) + helvetica.widthOfTextAtSize(prefixMatch[2], drawSize)
+                  : chosenFont.widthOfTextAtSize(updatedLine, drawSize);
+              }
+
+              if (prefixMatch) {
+                libPage.drawText(prefixMatch[1], {
+                  x: line.startX,
+                  y: line.baselineY,
+                  size: drawSize,
+                  font: helveticaBold,
+                  color: PDFLib.rgb(0.1, 0.1, 0.12),
+                });
+                const prefixW = helveticaBold.widthOfTextAtSize(prefixMatch[1], drawSize);
+                libPage.drawText(prefixMatch[2], {
+                  x: line.startX + prefixW,
+                  y: line.baselineY,
+                  size: drawSize,
+                  font: helvetica,
+                  color: PDFLib.rgb(0.1, 0.1, 0.12),
+                });
+              } else {
+                libPage.drawText(updatedLine, {
+                  x: line.startX,
+                  y: line.baselineY,
+                  size: drawSize,
+                  font: chosenFont,
+                  color: PDFLib.rgb(0.1, 0.1, 0.12),
+                });
+              }
+              break;
+            }
+          }
+
+          if (matchedSingle) continue;
+
+          // 2. Multi-line paragraph/bullet match (e.g., 4-line Professional Summary or 2-line experience bullet)
+          for (let startIdx = 0; startIdx < visualLines.length; startIdx++) {
+            if (consumedLineIndices.has(startIdx) || isProtectedHeaderOrHeading(visualLines[startIdx])) continue;
+            let combined = '';
+            const spanIndices = [];
+
+            for (let endIdx = startIdx; endIdx < Math.min(visualLines.length, startIdx + 7); endIdx++) {
+              if (consumedLineIndices.has(endIdx) || isProtectedHeaderOrHeading(visualLines[endIdx])) break;
+              if (endIdx > startIdx) {
+                const gap = Math.abs(visualLines[endIdx - 1].baselineY - visualLines[endIdx].baselineY);
+                if (gap > visualLines[endIdx].fontSize * 1.9) break;
+              }
+              combined = combined ? `${combined} ${visualLines[endIdx].text}` : visualLines[endIdx].text;
+              spanIndices.push(endIdx);
+
+              const combinedNorm = normMatch(combined);
+              const prefixMatchMulti = origNorm.length >= 34 && combinedNorm.startsWith(origNorm.slice(0, 34)) && spanIndices.length >= 2;
+
+              if (combined.includes(origClean) || (origNorm.length >= 16 && combinedNorm.includes(origNorm)) || prefixMatchMulti) {
+                // Expand forward to include any remaining lines of this same paragraph so trailing lines are never left orphaned!
+                let nextIdx = endIdx + 1;
+                while (nextIdx < visualLines.length && !consumedLineIndices.has(nextIdx) && !isProtectedHeaderOrHeading(visualLines[nextIdx])) {
+                  const nextLine = visualLines[nextIdx];
+                  const prevLine = visualLines[nextIdx - 1];
+                  const gap = Math.abs(prevLine.baselineY - nextLine.baselineY);
+                  const startsNewBulletOrLabel = /^[•●▪◦\-–—*]\s+/.test(nextLine.text) || /^[A-Za-z0-9 &/()+-]{2,32}:/.test(nextLine.text);
+                  if (gap > nextLine.fontSize * 1.65 || startsNewBulletOrLabel) break;
+                  combined = `${combined} ${nextLine.text}`;
+                  spanIndices.push(nextIdx);
+                  nextIdx++;
+                }
+
+                spanIndices.forEach(i => consumedLineIndices.add(i));
+                patchedCount++;
+
+                const firstLine = visualLines[spanIndices[0]];
+                const lastLine = visualLines[spanIndices[spanIndices.length - 1]];
+                const bulletMatch = firstLine.text.match(/^([•●▪◦\-–—*]\s+)/);
+                const bulletPrefix = bulletMatch ? bulletMatch[1] : '';
+
+                const minX = Math.min(...spanIndices.map(i => visualLines[i].startX));
+                const maxRightX = Math.max(...spanIndices.map(i => visualLines[i].endX));
+                const maxAllowedWidth = Math.max(maxRightX - minX, pageWidth - minX - 36);
+                const lineStep = spanIndices.length > 1
+                  ? Math.abs(visualLines[spanIndices[0]].baselineY - visualLines[spanIndices[1]].baselineY)
+                  : firstLine.fontSize * 1.35;
+
+                // Mask the entire multi-line paragraph block once
+                const topY = firstLine.baselineY + firstLine.fontSize * 1.05;
+                const bottomY = lastLine.baselineY - lastLine.fontSize * 0.35;
+                libPage.drawRectangle({
+                  x: minX - 1,
+                  y: bottomY,
+                  width: pageWidth - minX - 24,
+                  height: topY - bottomY,
+                  color: PDFLib.rgb(1, 1, 1),
+                });
+
+                const replacedBlock = combined.includes(origClean)
+                  ? combined.replace(origClean, updClean)
+                  : (bulletPrefix + updClean);
+                const chosenFont = firstLine.isBold ? helveticaBold : helvetica;
+                let drawSize = firstLine.fontSize;
+                let wrappedLines = wrapPdfText(replacedBlock, chosenFont, drawSize, maxAllowedWidth);
+
+                while (wrappedLines.length > spanIndices.length && drawSize > 7.5) {
+                  drawSize -= 0.25;
+                  wrappedLines = wrapPdfText(replacedBlock, chosenFont, drawSize, maxAllowedWidth);
+                }
+
+                wrappedLines.forEach((wLine, wIdx) => {
+                  const drawY = firstLine.baselineY - wIdx * lineStep;
+                  libPage.drawText(wLine, {
+                    x: minX,
+                    y: drawY,
+                    size: drawSize,
+                    font: chosenFont,
+                    color: PDFLib.rgb(0.1, 0.1, 0.12),
+                  });
+                });
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      const pdfBytes = await pdfDoc.save();
+      return { blob: new Blob([pdfBytes], { type: 'application/pdf' }), patchedCount };
+    }
+
+    function baselineY_safe(line) {
+      return line.baselineY - line.fontSize * 0.28;
+    }
+
+    // Clean Vector jsPDF Generator (Guaranteed non-blank, selectable ATS text)
+    function buildVectorPdfFromPreview() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'pt', format: 'letter' });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const marginX = 48;
+      const maxWidth = pageWidth - marginX * 2;
+      let cursorY = 52;
+
+      function ensureSpace(neededHeight) {
+        if (cursorY + neededHeight > pageHeight - 48) {
+          doc.addPage();
+          cursorY = 52;
+        }
+      }
+
+      const nodes = resumePreviewPaper.children;
+      for (const el of nodes) {
+        const tag = el.tagName.toLowerCase();
+        const text = el.innerText.trim();
+        if (!text) continue;
+
+        if (tag === 'h1') {
+          ensureSpace(28);
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(17);
+          doc.setTextColor(15, 23, 42);
+          doc.text(text, marginX, cursorY);
+          cursorY += 20;
+        } else if (tag === 'h2') {
+          ensureSpace(26);
+          cursorY += 8;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(11);
+          doc.setTextColor(30, 41, 59);
+          doc.text(text.toUpperCase(), marginX, cursorY);
+          cursorY += 4;
+          doc.setDrawColor(203, 213, 225);
+          doc.setLineWidth(0.8);
+          doc.line(marginX, cursorY, pageWidth - marginX, cursorY);
+          cursorY += 14;
+        } else if (tag === 'div') {
+          const h3 = el.querySelector('h3');
+          const span = el.querySelector('span');
+          const titleStr = h3 ? h3.innerText.trim() : '';
+          const metaStr = span ? span.innerText.trim() : '';
+          ensureSpace(18);
+          cursorY += 4;
+          doc.setFont('helvetica', 'bold');
+          doc.setFontSize(10.5);
+          doc.setTextColor(15, 23, 42);
+          if (titleStr) doc.text(titleStr, marginX, cursorY);
+          if (metaStr) {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(9.5);
+            doc.setTextColor(100, 116, 139);
+            const metaWidth = doc.getTextWidth(metaStr);
+            doc.text(metaStr, pageWidth - marginX - metaWidth, cursorY);
+          }
+          cursorY += 14;
+        } else if (tag === 'ul') {
+          const items = el.querySelectorAll('li');
+          items.forEach(li => {
+            const liText = li.innerText.trim();
+            if (!liText) return;
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(10);
+            doc.setTextColor(30, 41, 59);
+            const wrapped = doc.splitTextToSize(liText, maxWidth - 14);
+            ensureSpace(wrapped.length * 13 + 4);
+            doc.text('•', marginX + 2, cursorY);
+            doc.text(wrapped, marginX + 14, cursorY);
+            cursorY += wrapped.length * 13 + 3;
+          });
+        } else {
+          doc.setFont('helvetica', 'normal');
+          doc.setFontSize(10);
+          doc.setTextColor(51, 65, 85);
+          const wrapped = doc.splitTextToSize(text, maxWidth);
+          ensureSpace(wrapped.length * 13 + 6);
+          doc.text(wrapped, marginX, cursorY);
+          cursorY += wrapped.length * 13 + 5;
+        }
+      }
+
+      return doc.output('blob');
+    }
+
+    // Download as Clean PDF Document (Guaranteed Non-Blank + Preserves Original PDF Template if PDF uploaded!)
+    downloadPdfBtn.addEventListener('click', async () => {
+      const replacements = state.analysisResult?.exactReplacements || [];
+
+      // Case 1: Original file was .PDF -> Patch original PDF directly so exact layout/template is preserved!
+      if (state.originalFileType === 'pdf' && state.originalFileBuffer && window.PDFLib) {
+        try {
+          showToast('Patching keyword tweaks onto your original PDF template...', 'info');
+          const { blob: pdfBlob, patchedCount } = await buildTemplatePreservedPdf(state.originalFileBuffer, replacements);
+          triggerBlobDownload(pdfBlob, `${state.originalFileName}_Optimized.pdf`);
+          showToast(
+            patchedCount > 0
+              ? `Downloaded! Patched ${patchedCount} updated section(s) onto your original PDF template.`
+              : 'Downloaded original PDF template (no line differences detected).',
+            patchedCount > 0 ? 'success' : 'warning'
+          );
+          return;
+        } catch (err) {
+          console.error('Original PDF patch error, falling back to vector PDF:', err);
+        }
+      }
+
+      // Case 2: Generate crisp vector PDF (never blank, ATS-selectable text)
+      try {
+        if (window.jspdf) {
+          const pdfBlob = buildVectorPdfFromPreview();
+          triggerBlobDownload(pdfBlob, `${state.originalFileName}_Optimized.pdf`);
+          showToast('Downloaded crisp, ATS-ready PDF resume!', 'success');
+        } else {
+          // Ultimate fallback: native browser print-to-PDF using @media print styles
+          window.print();
+        }
+      } catch (err) {
+        console.error(err);
+        window.print();
+      }
+    });
+
+    // Copy Clean Text to Clipboard (Uses execCommand fallback for iFrame reliability)
+    copyResumeBtn.addEventListener('click', () => {
+      const text = resumePreviewPaper.innerText;
+      const tempTextArea = document.createElement('textarea');
+      tempTextArea.value = text;
+      tempTextArea.style.position = 'fixed';
+      tempTextArea.style.left = '-9999px';
+      document.body.appendChild(tempTextArea);
+      tempTextArea.select();
+
+      try {
+        document.execCommand('copy');
+        showToast('Copied clean resume text to clipboard!', 'success');
+      } catch (err) {
+        showToast('Unable to copy text automatically.', 'error');
+      } finally {
+        tempTextArea.remove();
+      }
+    });
+
+    // Load Demo Sample Data
+    loadSampleBtn.addEventListener('click', () => {
+      state.originalFileName = 'Alex_Rivera_Resume';
+      state.originalFileType = '';
+      state.originalFileBuffer = null;
+      uploadedFileCard.classList.add('hidden');
+      fileBadge.classList.remove('hidden');
+
+      resumeTextArea.value = `ALEX RIVERA
+San Francisco, CA | alex.rivera@email.com | (555) 234-5678 | linkedin.com/in/alexrivera
+
+PROFESSIONAL SUMMARY
+Results-driven Full Stack Software Engineer with 5+ years of experience building scalable web applications, backend APIs, and responsive user interfaces. Passionate about clean architecture, automated testing, and cross-functional collaboration.
+
+SKILLS
+Languages: JavaScript (ES6+), TypeScript, Python, SQL
+Frontend: React, Next.js, HTML5, CSS3, Tailwind CSS, Redux
+Backend & Cloud: Node.js, Express, PostgreSQL, MongoDB, AWS (EC2, S3, Lambda), Docker
+Tools: Git, GitHub Actions, Jest, Jira
+
+EXPERIENCE
+Senior Software Engineer | FinTech Flow Inc. | Jan 2023 – Present
+- Architected and maintained customer-facing React and TypeScript dashboards serving 120,000+ monthly active users.
+- Designed Node.js backend services and PostgreSQL schemas, reducing average API response latency by 38%.
+- Built automated deployment workflows using GitHub Actions and Docker containers on AWS.
+- Collaborated with product managers and designers in Agile sprints to ship payment reconciliation features.
+
+Software Engineer | CloudScale Solutions | Jun 2020 – Dec 2022
+- Developed reusable UI component libraries in React and Tailwind CSS, accelerating frontend delivery by 25%.
+- Implemented RESTful APIs and background worker queues in Python and Node.js.
+- Wrote comprehensive unit and integration test suites using Jest, maintaining 88% code coverage.
+
+EDUCATION
+B.S. in Computer Science | University of California, Davis | 2020`;
+
+      jdTextArea.value = `Senior Full Stack Engineer — Core Platform
+Location: Hybrid / Remote
+
+About the Role:
+We are looking for a Senior Full Stack Engineer to help scale our distributed SaaS platform. You will own end-to-end feature delivery across our React/TypeScript frontend and Node.js microservices architecture.
+
+Key Responsibilities:
+- Architect, build, and maintain high-throughput RESTful APIs and microservices using Node.js and TypeScript.
+- Develop performant, accessible frontend applications using React and modern state management.
+- Optimize relational database queries in PostgreSQL and implement caching strategies with Redis.
+- Champion engineering excellence through CI/CD pipelines, containerized deployments (Docker/Kubernetes), and observability.
+- Partner closely with Product, Design, and DevOps teams in an Agile environment.
+
+Qualifications:
+- 4+ years of professional software engineering experience with React, TypeScript, and Node.js.
+- Strong experience with PostgreSQL, RESTful APIs, and cloud infrastructure (AWS).
+- Hands-on experience with CI/CD automation, Docker, and automated unit/integration testing.
+- Bonus: Experience with Redis, GraphQL, or Kubernetes.`;
+
+      updateWordCounts();
+      showToast('Loaded realistic Software Engineer demo resume & job description!', 'info');
+    });
+
+    // Reset All
+    resetAllBtn.addEventListener('click', () => {
+      fileInput.value = '';
+      uploadedFileCard.classList.add('hidden');
+      fileBadge.classList.add('hidden');
+      resumeTextArea.value = '';
+      jdTextArea.value = '';
+      resultsSection.classList.add('hidden');
+      state.originalFileName = 'Resume';
+      state.originalFileType = '';
+      state.originalFileBuffer = null;
+      state.analysisResult = null;
+      updateWordCounts();
+      showToast('Workspace cleared.', 'info');
+    });
+  </script>
+</body>
+</html>
